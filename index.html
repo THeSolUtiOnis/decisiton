@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ominous Countdown</title>
+  <style>
+    :root{
+      --bg:#050505;
+      --accent:#c41616;
+      --muted:#9a9a9a;
+    }
+    html,body{
+      height:100%;
+      margin:0;
+      font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background:
+        radial-gradient(ellipse at center, rgba(255,255,255,0.02) 0%, transparent 40%),
+        linear-gradient(180deg, rgba(10,10,10,1) 0%, rgba(0,0,0,1) 100%);
+      color:#fff;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+
+    /* page center */
+    .wrap{
+      min-height:100%;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      flex-direction:column;
+      gap:32px;
+      padding:36px;
+      box-sizing:border-box;
+      text-align:center;
+    }
+
+    /* skull image */
+    .skull{
+      width:260px;
+      max-width:40vw;
+      filter: drop-shadow(0 6px 18px rgba(0,0,0,0.9)) contrast(1.05) saturate(0.2);
+      transform-origin:center;
+      transition: transform 700ms cubic-bezier(.2,.8,.2,1);
+      mix-blend-mode:screen;
+      opacity:.95;
+      animation: floaty 6s ease-in-out infinite;
+    }
+    @keyframes floaty{
+      0% { transform: translateY(0) rotate(-1deg) scale(1); }
+      50% { transform: translateY(-6px) rotate(1deg) scale(1.01); }
+      100% { transform: translateY(0) rotate(-1deg) scale(1); }
+    }
+
+    /* timer container */
+    .timer-card{
+      background: linear-gradient(180deg, rgba(20,20,20,0.9), rgba(10,10,10,0.8));
+      border: 1px solid rgba(200,20,20,0.08);
+      padding: 26px 32px;
+      border-radius: 12px;
+      box-shadow: 0 20px 70px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.02);
+      display:flex;
+      align-items:center;
+      gap:22px;
+      flex-direction:column;
+      width: min(720px, 92vw);
+      position:relative;
+      overflow:visible;
+    }
+
+    .title{
+      font-size:14px;
+      letter-spacing:4px;
+      color:var(--muted);
+      text-transform:uppercase;
+      margin-bottom:6px;
+    }
+
+    /* the big numbers */
+    .countdown{
+      display:flex;
+      gap:14px;
+      align-items:center;
+      justify-content:center;
+      flex-wrap:wrap;
+      font-weight:700;
+      color:#fff;
+    }
+    .unit{
+      background: rgba(0,0,0,0.35);
+      border-radius:8px;
+      padding: 12px 18px;
+      min-width:110px;
+      box-shadow: 0 8px 30px rgba(196, 22, 22, 0.06);
+      transform-origin:center;
+      transition: transform 350ms ease;
+      border: 1px solid rgba(255,255,255,0.02);
+    }
+    .unit .num{
+      font-size:46px;
+      letter-spacing:1px;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+      text-shadow: 0 6px 20px rgba(196,22,22,0.08);
+    }
+    .unit .label{
+      display:block;
+      margin-top:6px;
+      font-size:12px;
+      color:var(--muted);
+      text-transform:uppercase;
+      letter-spacing:2px;
+    }
+
+    /* small extras */
+    .expired{
+      color:var(--accent);
+      font-size:18px;
+      letter-spacing:2px;
+      text-transform:uppercase;
+    }
+
+    /* subtle glitch flicker */
+    .glitch{
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+      mix-blend-mode:overlay;
+      opacity:0.06;
+      background-image:
+        linear-gradient(90deg, transparent 0%, rgba(196,22,22,0.06) 50%, transparent 100%);
+      transform: skewY(-2deg);
+      animation: flicker 3.8s linear infinite;
+    }
+    @keyframes flicker{
+      0% { opacity:0.02; transform: translateX(0) skewY(-1deg); }
+      5% { opacity:0.08; transform: translateX(-6px) skewY(-1deg); }
+      10% { opacity:0.01; transform: translateX(6px) skewY(-1deg); }
+      100% { opacity:0.02; transform: translateX(0) skewY(-1deg); }
+    }
+
+    /* responsive */
+    @media (max-width:520px){
+      .unit { min-width:80px; padding:10px 12px; }
+      .unit .num { font-size:32px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- put your skull image as skull.png in same directory OR change src to skull.png file name you use -->
+    <img class="skull" src="skull.png" alt="skull" />
+
+    <div class="timer-card" id="timerCard" aria-live="polite">
+      <div class="title">Countdown</div>
+
+      <div class="countdown" id="countdown">
+        <div class="unit" id="daysUnit"><div class="num" id="days">20</div><span class="label">Days</span></div>
+        <div class="unit" id="hoursUnit"><div class="num" id="hours">01</div><span class="label">Hours</span></div>
+        <div class="unit" id="minutesUnit"><div class="num" id="minutes">00</div><span class="label">Minutes</span></div>
+        <div class="unit" id="secondsUnit"><div class="num" id="seconds">01</div><span class="label">Seconds</span></div>
+      </div>
+
+      <div class="expired" id="expired" style="display:none">THE HOUR ARRIVES</div>
+
+      <div class="glitch" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- CONFIG ----------
+    // For a persistent same countdown for everyone, set a fixed UTC target here.
+    // The user requested "20 days, 1 hour, and 1 second" — this page uses a fixed target time.
+    // I set the fixed target to 20 days+1h+1s after 2026-07-01 00:00:00 UTC -> 2026-07-21T01:00:01Z
+    // Change this ISO string to any other datetime if you want a different absolute target.
+    const TARGET_ISO = "2026-07-21T01:00:01Z";
+    const target = new Date(TARGET_ISO).getTime();
+
+    // ---------- DOM ----------
+    const elDays = document.getElementById('days');
+    const elHours = document.getElementById('hours');
+    const elMinutes = document.getElementById('minutes');
+    const elSeconds = document.getElementById('seconds');
+    const expiredEl = document.getElementById('expired');
+    const card = document.getElementById('timerCard');
+    const units = document.querySelectorAll('.unit');
+    const skull = document.querySelector('.skull');
+
+    // helper: pad
+    const pad = (n) => String(n).padStart(2,'0');
+
+    // update display
+    function update() {
+      const now = Date.now();
+      let diff = Math.max(0, target - now);
+
+      if (diff <= 0) {
+        // expired
+        document.getElementById('countdown').style.display = 'none';
+        expiredEl.style.display = 'block';
+        maybePulseExpired();
+        return;
+      }
+
+      // compute
+      const s = Math.floor(diff / 1000);
+      const days = Math.floor(s / 86400);
+      const hours = Math.floor((s % 86400) / 3600);
+      const minutes = Math.floor((s % 3600) / 60);
+      const seconds = s % 60;
+
+      // apply
+      elDays.textContent = days;
+      elHours.textContent = pad(hours);
+      elMinutes.textContent = pad(minutes);
+      elSeconds.textContent = pad(seconds);
+
+      // small random jitter animation occasionally for creepiness
+      maybeJitter();
+    }
+
+    // occasionally scale units and skull for "changing sizes sometimes" effect
+    let lastJitter = 0;
+    function maybeJitter(){
+      const now = Date.now();
+      if (now - lastJitter < 2400) return;
+
+      // 35% chance to do a jitter every time window
+      if (Math.random() > 0.65) {
+        lastJitter = now;
+        const scale = 0.92 + Math.random()*0.22; // 0.92 - 1.14
+        const tilt = (Math.random()*6 - 3).toFixed(2); // -3deg to +3deg
+        const dur = 350 + Math.random()*700; // duration ms
+        card.style.transition = `transform ${dur}ms cubic-bezier(.2,.8,.2,1)`;
+        card.style.transform = `translateY(${(Math.random()*6-3).toFixed(1)}px) rotate(${tilt}deg) scale(${scale})`;
+        // skull bounce scale
+        skull.style.transform = `scale(${(1 + (scale-1)*0.6).toFixed(3)})`;
+
+        // also slightly pulse a random unit
+        const idx = Math.floor(Math.random()*units.length);
+        const u = units[idx];
+        u.style.transform = `scale(${(1.02 + Math.random()*0.08).toFixed(2)})`;
+        setTimeout(()=> {
+          card.style.transform = '';
+          skull.style.transform = '';
+          u.style.transform = '';
+        }, dur + 120);
+      }
+    }
+
+    // pulse expired text if needed
+    function maybePulseExpired(){
+      expiredEl.animate([
+        { transform: 'scale(1)', opacity: 1 },
+        { transform: 'scale(1.06)', opacity: 0.9 },
+        { transform: 'scale(1)', opacity: 1 }
+      ], { duration: 1600, iterations: Infinity });
+    }
+
+    // run at 1Hz but update visually smoother by aligning to wall clock seconds for minimum drift
+    update();
+    // call update each 700ms to keep it responsive; use setInterval because requestAnimationFrame would be too frequent
+    setInterval(update, 700);
+
+    // small heartbeat to keep subtle flicker even when not jittering
+    setInterval(()=> {
+      const g = document.querySelector('.glitch');
+      g.style.opacity = (0.03 + Math.random()*0.06).toFixed(3);
+    }, 1200);
+
+    // accessibility: expose remaining time as title for screen readers when focused
+    function ariaAnnounce(){
+      const now = Date.now();
+      let diff = Math.max(0, target - now);
+      if (diff <= 0) return "Expired";
+      const s = Math.floor(diff/1000);
+      const days = Math.floor(s / 86400);
+      const hours = Math.floor((s % 86400) / 3600);
+      const minutes = Math.floor((s % 3600) / 60);
+      const seconds = s % 60;
+      return `${days} days ${hours} hours ${minutes} minutes ${seconds} seconds remaining`;
+    }
+    setInterval(()=> document.title = "Ominous Countdown — " + ariaAnnounce(), 2000);
+  </script>
+</body>
+</html>
